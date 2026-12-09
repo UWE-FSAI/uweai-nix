@@ -18,24 +18,52 @@ headless ROS on its own NVMe, at full power (MAXN_SUPER), with NVIDIA's
 JetPack 6 kernel, drivers, CUDA and TensorRT from
 [jetpack-nixos](https://github.com/anduril/jetpack-nixos). Packages aren't
 rebuilt with CUDA system-wide, which would mean days of compiling; the code
-that needs CUDA gets it from `pkgs.nvidia-jetpack` or in a container.
+that needs CUDA gets it from its own package set (the ZED SDK, below) or in a
+container.
 
 Perception starts at boot
 ([`modules/robotics/perception.nix`](../../modules/robotics/perception.nix)),
-as two stacks:
+natively under Jazzy from the workspace in `/var/lib/ads/ads-ws`, built in
+the `#zed` shell and saved as its profile:
 
-- **ZED 2i and cone detection** in UWE-FSAI's own image, built on the Jetson
-  from ads-ws (`docker build -t uwe-fsai/perception:latest
-  src/Perception/docker`; L4T r36, so ROS 2 Humble inside). It's never
-  pulled, runs with the GPU (`--device nvidia.com/gpu=all`), host network
-  and IPC and the camera's USB, and keeps the ZED's calibration and models
-  in `/var/lib/ads/zed`. Only detections leave it. `systemctl status
-  docker-perception`.
-- **The Hesai Pandar40P driver**, natively under Jazzy from the workspace in
-  `/var/lib/ads/ads-ws`, built in `nix develop
-  github:UWE-FSAI/uweai-nix#perception --profile /var/lib/ads/dev-shell`.
-  `systemctl status ads-lidar`. Which driver version, and whether it's
-  vendored or packaged, is still open.
+```bash
+cd /var/lib/ads/ads-ws
+nix develop github:UWE-FSAI/uweai-nix#zed --profile /var/lib/ads/dev-shell -c colcon build
+```
+
+- **The ZED 2i**, through ads-ws's `zed2_ros_wrapper` (`ros2 launch
+  zed_wrapper zed_camera.launch.py camera_model:=zed2i`). `systemctl status
+  ads-zed`.
+- **The Hesai Pandar40P driver.** `systemctl status ads-lidar`. Which driver
+  version, and whether it's vendored or packaged, is still open.
+
+Code that needs NVIDIA's Ubuntu-only JetPack libraries, such as a CUDA
+build of torch for cone_detector, can still run in a container with the GPU
+(`ads.perception.container`), off by default.
+
+## The ZED SDK
+
+Stereolabs' SDK is packaged in [`pkgs/zed-sdk`](../../pkgs/zed-sdk/default.nix)
+from their own installer: version 5.6, its JetPack 6.2 (L4T 36.5) build here,
+the same L4T release jetpack-nixos installs, and its CUDA 12 / TensorRT 10
+build on `dev-x86-cuda` machines. `ads.zed`
+([`modules/hardware/zed.nix`](../../modules/hardware/zed.nix)) adds it with
+the cameras' udev rules, on by default here and wherever `ads.cuda` is.
+
+The SDK downloads each camera's calibration and its AI models (the NEURAL
+depth modes) the first time it needs them, into `/var/lib/zed/settings` and
+`/var/lib/zed/resources`, so run the camera once with a network before the
+car goes out. `$ZED_DIR` points there, and `/usr/local/zed` links there.
+
+The Jetson's CUDA 12.6 libraries for the SDK come from a nixpkgs instance
+of their own (`lib/zed-sdk.nix`), built for Orin, which allows nixpkgs'
+TensorRT 10.7 although it's marked insecure: it's the newest TensorRT NVIDIA
+ships for JetPack 6.
+
+To update it, change the version and links in `pkgs/zed-sdk`, empty both
+hashes, and build `.#devShells.<system>.zed` on x86 and on an ARM machine
+(or with `ads.base.emulateAarch64`); each build fails with the hash to put
+back.
 
 Its clock follows the car PC's over chrony, so detection timestamps mean the
 same thing on both. It's the one

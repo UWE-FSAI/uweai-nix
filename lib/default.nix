@@ -20,6 +20,7 @@ let
     cuda = ../modules/hardware/cuda.nix;
     can = ../modules/hardware/can.nix;
     portable = ../modules/hardware/portable.nix;
+    zed = ../modules/hardware/zed.nix;
     ros = import ../modules/robotics/ros.nix { inherit nix-ros-overlay; };
     vehicle = ../modules/robotics/vehicle.nix;
     time-sync = ../modules/robotics/time-sync.nix;

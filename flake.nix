@@ -76,6 +76,13 @@
         {
           # `sudo nix run github:UWE-FSAI/uweai-nix#ads-install -- dev-x86 /dev/sdX`
           ads-install = ads.installer nixpkgs.legacyPackages.${system};
+          # Stereolabs' ZED SDK, unfree (pkgs/zed-sdk): `nix build .#zed-sdk`.
+          zed-sdk = import ./lib/zed-sdk.nix (
+            import nixpkgs {
+              inherit system;
+              config.allowUnfree = true;
+            }
+          );
         }
         // lib.optionalAttrs (system == "x86_64-linux") {
           # Ready-to-write drive images: `nix build .#usb-dev-x86`, then dd the result onto a USB

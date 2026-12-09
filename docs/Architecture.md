@@ -14,11 +14,11 @@ hosts/<type>/             one directory per build type: default.nix (+ hardware-
 modules/
   core/                   every machine: base (Nix, tools, locale, ads-update), users, SSH, terminal
   desktop/                the graphical desktop (Plasma by default)
-  hardware/               NVIDIA and CUDA, CAN, booting from a drive moved between machines
+  hardware/               NVIDIA and CUDA, ZED cameras, CAN, booting from a drive moved between machines
   robotics/               ROS 2, and the car's unattended stack
   profiles/               developer, vehicle and VM quickstarts: options only, no new ones
 devshells/                `nix develop` shells, one file per department
-pkgs/<name>/              ads-install, and eufs_msgs (temporary)
+pkgs/<name>/              ads-install, the ZED SDK, and eufs_msgs (temporary)
 checks/                   what `nix flake check` builds
 templates/member/         the flake an existing NixOS user keeps in /etc/nixos
 templates/installed/      the /etc/nixos flake and local.nix that ads-install writes
@@ -32,7 +32,7 @@ docs/                     these notes, the leads' runbook and the setup guides
 `lib/`, `devshells/` and `checks/`.
 
 - **`nixosModules`**: every module in `modules/`, by name (`base`, `users`,
-  `remote-admin`, `shell`, `desktop`, `cuda`, `can`, `portable`, `ros`,
+  `remote-admin`, `shell`, `desktop`, `cuda`, `zed`, `can`, `portable`, `ros`,
   `vehicle`), `default` (all of them), and the `developer` and `vehicle`
   profiles. The names are what members' flakes import, so they don't change
   when a file moves.

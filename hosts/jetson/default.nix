@@ -2,7 +2,7 @@
 # The Jetson Orin Nano Super dev kit: the car's perception computer. Headless
 # ROS on its own NVMe, with NVIDIA's JetPack 6 kernel, drivers and CUDA from
 # jetpack-nixos, the Hesai Pandar40P lidar on its Ethernet port and the ZED 2i
-# stereo camera on USB, for cone detection.
+# stereo camera on USB, for cone detection. Both run natively.
 #
 # Unlike the other builds this one lives on the machine's internal drive. Its
 # boot firmware (UEFI, in the module's QSPI flash) is written first from a
@@ -87,9 +87,10 @@
     9347
   ];
 
-  # Perception at boot (modules/robotics/perception.nix): the ZED and cone detection in
-  # UWE-FSAI's container, with the GPU passed in, and the Hesai driver natively.
+  # Perception at boot (modules/robotics/perception.nix): the ZED wrapper and
+  # the Hesai driver, both natively from the workspace.
   ads.perception.enable = lib.mkDefault true;
+  # For GPU code that still needs a container (ads.perception.container).
   # Above jetpack-nixos's mkDefault, still below a plain local.nix setting.
   hardware.nvidia-container-toolkit.enable = lib.mkOverride 900 true;
   users.users.${config.ads.user.name}.extraGroups = lib.mkIf config.ads.user.enable [
@@ -98,13 +99,9 @@
   ];
   # The car's clock comes from the InCarPC.
   ads.timeSync.role = lib.mkDefault "client";
-  # Stereolabs' rules: the camera (vendor 2b03) usable without root, and
-  # never suspended, which drops frames.
-  services.udev.extraRules = ''
-    SUBSYSTEM=="usb", ATTRS{idVendor}=="2b03", MODE="0666"
-    KERNEL=="hidraw*", ATTRS{idVendor}=="2b03", MODE="0666"
-    ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="2b03", TEST=="power/control", ATTR{power/control}="on"
-  '';
+  # The ZED 2i, natively: the ZED SDK's JetPack 6 build, its udev rules and
+  # /var/lib/zed (modules/hardware/zed.nix).
+  ads.zed.enable = lib.mkDefault true;
 
   # Starts unattended in the car.
   boot.loader.timeout = lib.mkDefault 1;

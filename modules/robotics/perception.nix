@@ -1,16 +1,17 @@
 # modules/robotics/perception.nix
-# The Jetson's half of the car: perception, started at boot with nobody at the keyboard. Two
-# separate stacks:
+# The Jetson's half of the car: perception, started at boot with nobody at the keyboard. Both
+# sensors run natively under Jazzy from the colcon workspace on the Jetson, like the car's own
+# stack, built in the `#zed` dev shell (devshells/cuda/zed.nix):
 #
-# - The GPU work (ZED 2i and cone_detector) in UWE-FSAI's own container image, built from ads-ws
-#   src/Perception/docker on an L4T r36 base. The ZED SDK and NVIDIA's JetPack torch only ship
-#   for Ubuntu, and L4T r36 is Ubuntu 22.04, so the container runs ROS 2 Humble while the host
-#   runs Jazzy. Only detections leave it, over the host network.
-# - The Hesai Pandar40P driver, natively under Jazzy from the colcon workspace on the Jetson,
-#   like the car's own stack. Raw point clouds stay on the Jetson.
+# - The ZED 2i, through ads-ws's zed2_ros_wrapper and the ZED SDK's JetPack 6 build
+#   (modules/hardware/zed.nix), with the GPU.
+# - The Hesai Pandar40P driver. Raw point clouds stay on the Jetson.
 #
 # Which Hesai driver version, and whether it is vendored in ads-ws or packaged here, is still
 # open; this only starts whatever the workspace holds.
+#
+# GPU code that needs NVIDIA's Ubuntu-only JetPack libraries (cone_detector's CUDA torch) can still
+# run in a container (`container`), off by default.
 {
   config,
   lib,
@@ -45,8 +46,9 @@ in
       type = lib.types.str;
       default = "/var/lib/ads/dev-shell";
       description = ''
-        Saved profile of the dev shell the workspace was built in (devshells/perception.nix):
-        `nix develop github:UWE-FSAI/uweai-nix#perception --profile /var/lib/ads/dev-shell`.
+        Saved profile of the dev shell the workspace was built in (devshells/cuda/zed.nix, the
+        perception shell plus the ZED SDK and CUDA):
+        `nix develop github:UWE-FSAI/uweai-nix#zed --profile /var/lib/ads/dev-shell`.
       '';
     };
 
@@ -54,24 +56,35 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Run the ZED and cone detection container.";
+        description = "Run the ZED camera's ROS wrapper from the workspace.";
+      };
+      package = lib.mkOption {
+        type = lib.types.str;
+        default = "zed_wrapper";
+      };
+      launchFile = lib.mkOption {
+        type = lib.types.str;
+        default = "zed_camera.launch.py";
+      };
+      launchArgs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ "camera_model:=zed2i" ];
+      };
+    };
+
+    container = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Run a container with the GPU, for code that needs NVIDIA's Ubuntu-only JetPack libraries.
+          It shares the host's network and IPC, so it talks ROS with the native nodes.
+        '';
       };
       image = lib.mkOption {
         type = lib.types.str;
         default = "uwe-fsai/perception:latest";
-        description = ''
-          The perception image, built on the Jetson from ads-ws:
-          `docker build -t uwe-fsai/perception:latest src/Perception/docker`. It is never pulled,
-          so the car starts with no network.
-        '';
-      };
-      zedDataDir = lib.mkOption {
-        type = lib.types.str;
-        default = "/var/lib/ads/zed";
-        description = ''
-          Kept across restarts and image rebuilds: the ZED's calibration (settings/) and its AI
-          models (resources/), so the camera works offline once they are there.
-        '';
+        description = "Built on the Jetson and never pulled, so the car starts with no network.";
       };
       cmd = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -115,9 +128,6 @@ in
         # Group-writable, so leads in the service account's group can deploy the workspace.
         systemd.tmpfiles.rules = [
           "d /var/lib/ads 2775 ${cfg.user} ${cfg.user} -"
-          "d ${cfg.camera.zedDataDir} 0775 root root -"
-          "d ${cfg.camera.zedDataDir}/resources 0775 root root -"
-          "d ${cfg.camera.zedDataDir}/settings 0775 root root -"
         ];
 
         services.journald.settings.Journal = {
@@ -127,10 +137,42 @@ in
       }
 
       (lib.mkIf cfg.camera.enable {
+        ads.zed.enable = lib.mkDefault true;
+        # The camera's video device and the ZED SDK's downloads (/var/lib/zed) are the video
+        # group's.
+        users.users.${cfg.user}.extraGroups = [ "video" ];
+        systemd.services.ads-zed = {
+          description = "ZED 2i camera";
+          wantedBy = [ "multi-user.target" ];
+          after = [
+            "systemd-tmpfiles-setup.service"
+            "systemd-udev-settle.service"
+          ];
+          path = [ "/run/current-system/sw" ];
+          environment = rosEnv // {
+            ZED_DIR = config.ads.zed.dataDir;
+          };
+          serviceConfig = {
+            Type = "simple";
+            ExecStart = import ../../lib/ros-launcher.nix { inherit pkgs lib; } {
+              name = "ads-zed";
+              inherit (cfg) workspace devShellProfile;
+              inherit (cfg.camera) package launchFile launchArgs;
+            };
+            User = cfg.user;
+            WorkingDirectory = "/var/lib/ads";
+            # The camera can take a few seconds to show up after boot or a replug.
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
+        };
+      })
+
+      (lib.mkIf cfg.container.enable {
         virtualisation.docker.enable = lib.mkDefault true;
         virtualisation.oci-containers.backend = lib.mkDefault "docker";
         virtualisation.oci-containers.containers.perception = {
-          inherit (cfg.camera) image cmd;
+          inherit (cfg.container) image cmd;
           pull = "never";
           # Humble ignores Jazzy's discovery-range variable, so the container is opened up the
           # old way. Same domain and the default RMW (Fast DDS) on both sides.
@@ -139,17 +181,10 @@ in
             ROS_LOCALHOST_ONLY = "0";
             RMW_IMPLEMENTATION = "rmw_fastrtps_cpp";
           };
-          volumes = [
-            "${cfg.camera.zedDataDir}/resources:/usr/local/zed/resources"
-            "${cfg.camera.zedDataDir}/settings:/usr/local/zed/settings"
-            "/dev/bus/usb:/dev/bus/usb"
-          ];
           extraOptions = [
             "--device=nvidia.com/gpu=all"
             "--network=host"
             "--ipc=host"
-            # The ZED on USB (major 189), including after it is unplugged and plugged back in.
-            "--device-cgroup-rule=c 189:* rmw"
           ];
         };
       })

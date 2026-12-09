@@ -52,7 +52,7 @@ changes; `ads-update` pulls the society's latest underneath them.
 | Build type | For | Login |
 |---|---|---|
 | `dev-x86` | any x86 laptop or desktop, started from an external USB SSD | `uweai` |
-| `dev-x86-cuda` | the same, with the NVIDIA driver and CUDA | `uweai` |
+| `dev-x86-cuda` | the same, with the NVIDIA driver, CUDA and the ZED SDK | `uweai` |
 | `vm-x86` | a VM on an x86 Windows, Linux or Intel Mac machine | `uweai` |
 | `vm-aarch64` | a VM on an Apple Silicon Mac (UTM) | `uweai` |
 | `adsdv` | the car (Autonomous Driving System, Designated Vehicle); starts the mission selector at boot with no input ([notes](docs/Hosts/adsdv.md)) | leads only, over SSH |
@@ -77,7 +77,7 @@ imports = [ uweai-nix.nixosModules.ros ];
 ads.ros.enable = true;
 ```
 
-Modules: `base`, `users`, `ros`, `desktop`, `cuda`, `can`, `remote-admin`,
+Modules: `base`, `users`, `ros`, `desktop`, `cuda`, `zed`, `can`, `remote-admin`,
 `portable`, `vehicle`, `shell`, and `default` (all of them). The `developer`
 and `vehicle` profiles switch on a sensible set; they only set options, so
 import `default` alongside them.
@@ -100,6 +100,7 @@ nix develop github:UWE-FSAI/uweai-nix#perception --accept-flake-config
 | `vehicle-development` | vehicle hardware and control systems: ROS 2 Jazzy, RViz, ackermann_msgs, simple-pid, python-can, cantools, can-utils | simple-pid, python-can, can-utils |
 | `simulation` | ROS 2 Jazzy, Gazebo (ros_gz), xacro, RViz, rqt and the plugins the UWE GUIs use, slam_toolbox, tkinter, python-can, can-utils; for the simulators in `~/sim-ws`, not an `ads-ws` department | pandas, Pillow |
 | `adsdv` | everything the car runs (the integration stack, planners, controllers, RC mode with joy); the car's workspace is built in it | |
+| `zed` | Linux only: `perception` plus the ZED SDK, CUDA and TensorRT and what the ZED ROS wrapper builds against, for NVIDIA machines and the Jetson; several GB, hence its own shell | |
 | `carmaker` | x86 only: an FHS environment for IPG CarMaker, which you install yourself to `/opt/ipg` | |
 | `default` | ROS 2 Jazzy, colcon, vcstool | the same as `tools` |
 | `humble` | ROS 2 Humble, for Quanser's QCar 2 nodes | |
@@ -149,11 +150,11 @@ lib/                mkSystem and friends, the build types (hosts.nix), the share
 hosts/<type>/       one directory per build type above, and the installer sticks
 modules/core/       base, users, remote-admin, shell
 modules/desktop/    desktop
-modules/hardware/   cuda, can, portable
+modules/hardware/   cuda, zed, can, portable
 modules/robotics/   ros, vehicle
 modules/profiles/   developer and vehicle quickstarts, and the VMs' shared settings
 devshells/          dev shells, one file per department
-pkgs/<name>/        ads-install, and eufs_msgs (temporary)
+pkgs/<name>/        ads-install, the ZED SDK, and eufs_msgs (temporary)
 checks/             what `nix flake check` builds
 templates/member/   the flake an existing NixOS user keeps in /etc/nixos
 templates/installed the /etc/nixos flake and local.nix ads-install writes

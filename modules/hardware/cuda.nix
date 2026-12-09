@@ -2,6 +2,7 @@
 # NVIDIA driver and CUDA. Packages are not rebuilt with CUDA support by
 # default (cudaSupport), because that turns cached downloads into hours of
 # compiling; projects that need CUDA-enabled builds get them in a dev shell.
+# Also switches on the ZED cameras and SDK (modules/hardware/zed.nix).
 {
   config,
   lib,
@@ -38,6 +39,7 @@ in
       package = lib.mkDefault config.boot.kernelPackages.nvidiaPackages.stable;
     };
     hardware.nvidia-container-toolkit.enable = lib.mkDefault false;
+    ads.zed.enable = lib.mkDefault true;
     environment.systemPackages = lib.optionals cfg.toolkit [
       pkgs.cudaPackages.cudatoolkit
       pkgs.nvtopPackages.nvidia

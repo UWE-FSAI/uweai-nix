@@ -134,8 +134,9 @@ What the Jetson runs, and backing it up, flashing its firmware and installing it
 - The `jetson` build has only been evaluated and built, not yet booted.
 - `eufs_msgs` is packaged here (`pkgs/eufs-msgs`) only until the move
   away from the EUFS simulator is done; remove it then.
-- ZED and Quanser SDKs aren't packaged; they need their vendor installers.
-  On the Jetson the ZED SDK runs in Stereolabs' container instead.
+- The ZED SDK is packaged (`pkgs/zed-sdk`, on with `ads.cuda` and on the
+  Jetson), but has only been evaluated so far; see docs/Hosts/jetson.md for
+  its first build. Quanser's SDK still needs its vendor installer.
 - Nothing starts the perception stack on the Jetson at boot yet, the way
   `adsdv.service` does on the car PC.
 - `lyrical` dev shell: not yet verified to evaluate.

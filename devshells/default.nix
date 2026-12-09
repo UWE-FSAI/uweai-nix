@@ -6,7 +6,7 @@
 # Each department is one file here, named after its shell, saying what that department's packages
 # import (taken from their package.xml files and Python imports in the UWE-FSAI workspace), so
 # adding a department is adding its file. The shells that are not a department (default, humble,
-# lyrical, tools, ros) are below.
+# lyrical, tools, ros, and in subdirectories carmaker and zed) are below.
 #
 # On Linux each carries the same pinned ROS 2 as every machine, plus what that department's
 # packages import. On macOS, ROS through Nix is only partly supported upstream, so department
@@ -111,7 +111,8 @@ let
       shellHook = ''
         export ROS_AUTOMATIC_DISCOVERY_RANGE=''${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}
         echo "uweai-nix ${name} shell: ROS 2 ${distro}. Build with: colcon build --symlink-install"
-      '';
+      ''
+      + dept.shellHook or "";
     };
 
   pythonShell =
@@ -172,4 +173,15 @@ else
   # Opt-in, for whoever has IPG's installer and a licence (devshells/fhs/carmaker.nix).
   // lib.optionalAttrs (system == "x86_64-linux") {
     carmaker = import ./fhs/carmaker.nix { inherit pkgs; };
+  }
+  # The perception shell plus the ZED SDK and CUDA, for NVIDIA machines and the Jetson
+  # (devshells/cuda/zed.nix).
+  // {
+    zed = rosShell {
+      name = "zed";
+      dept = import ./cuda/zed.nix {
+        inherit pkgs;
+        inherit (departments) perception;
+      };
+    };
   }
