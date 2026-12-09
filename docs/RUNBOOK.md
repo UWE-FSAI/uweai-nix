@@ -32,7 +32,7 @@ without accepting long builds.
 SSH accepts keys only, never passwords. Add the lead's public key and merge:
 
 ```nix
-# hosts/<type>.nix, or a member's local.nix
+# hosts/<type>/default.nix, or a member's local.nix
 ads.remoteAdmin.adminKeys = [ "ssh-ed25519 AAAA... name@laptop" ];
 ```
 
@@ -111,44 +111,11 @@ nixos.org until this one is published.
 
 ## The car (ADSDV)
 
-The in-car PC boots its SATA SSD with no network and no keyboard, so
-everything is unattended:
+How the in-car PC starts, how to write its SSD and how to test it without the car: [Hosts/adsdv.md](Hosts/adsdv.md).
 
-1. GRUB waits 1 second, then boots.
-2. NetworkManager puts the wired port on `10.10.0.10/24`. Set a travel
-   router's LAN to `10.10.0.1/24` and SSH in from the paddock.
-3. `can0` comes up at 500 kbit/s when the adapter appears.
-4. `adsdv.service`, running as the `adsdv` service account, sources `/var/lib/ads/ads-ws/install/setup.bash` and runs
-   `ros2 launch launch_files ads_launch.py can_interface:=can0`. Bags land in
-   `/var/lib/ads/data`. It restarts on failure; logs with
-   `journalctl -u adsdv -b`.
+## The Jetson
 
-Write the SSD with `sudo ads-install adsdv /dev/sdX` from any society
-machine (or the `nix run` form above from the NixOS minimal installer), or
-with `nix build .#adsdv-image` and `dd` as in
-[Making drives in bulk](#making-drives-in-bulk). Connect the car's SATA SSD
-through a **USB-to-SATA adapter**: `ads-install` only writes to USB drives,
-so it can never touch the bench machine's own disk. Leads log in as `uweai`
-over SSH and are in the `adsdv` group, so they can deploy to `/var/lib/ads`
-without becoming the service account. The editor there is `nvim`.
-
-**Gap to close:** the ADS workspace isn't packaged in Nix yet, so after
-writing the image, `UWE-FSAI/ads-ws` has to be copied to
-`/var/lib/ads/ads-ws` and built there inside its `nix develop` shell. The
-commands are in
-[ads-ws's README](https://github.com/UWE-FSAI/ads-ws#the-car). Packaging the
-runtime packages with `buildRosPackage` will make the image complete on its
-own.
-
-Test the car's system without the car:
-
-```bash
-nixos-rebuild build-vm --flake .#adsdv-sim && ./result/bin/run-adsdv-sim-vm
-```
-
-**Competition:** Formula Student restricts wireless links to the vehicle.
-Use the router in the paddock only, and disconnect it for dynamic runs. The
-remote emergency stop is a separate, specified system.
+What the Jetson runs, and backing it up, flashing its firmware and installing it: [Hosts/jetson.md](Hosts/jetson.md).
 
 ## Handover checklist
 
@@ -164,9 +131,12 @@ remote emergency stop is a separate, specified system.
 
 ## Known gaps
 
-- No Jetson Orin host yet (needs jetpack-nixos and a JetPack 6 release).
-- `eufs_msgs` is packaged here (`pkgs/eufs-msgs.nix`) only until the move
+- The `jetson` build has only been evaluated and built, not yet booted.
+- `eufs_msgs` is packaged here (`pkgs/eufs-msgs`) only until the move
   away from the EUFS simulator is done; remove it then.
 - ZED and Quanser SDKs aren't packaged; they need their vendor installers.
+  On the Jetson the ZED SDK runs in Stereolabs' container instead.
+- Nothing starts the perception stack on the Jetson at boot yet, the way
+  `adsdv.service` does on the car PC.
 - `lyrical` dev shell: not yet verified to evaluate.
 - Nothing has been built on real hardware yet, only evaluated.

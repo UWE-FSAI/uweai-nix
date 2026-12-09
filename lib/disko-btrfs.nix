@@ -1,3 +1,4 @@
+# lib/disko-btrfs.nix
 # One drive: an EFI partition and a btrfs volume with subvolumes.
 #
 # /var/lib/ads is its own subvolume so recorded bags can be snapshotted,
@@ -8,7 +9,12 @@
 # default deliberately names no real drive, so nothing can ever partition a
 # computer's own disk by accident. Mounts are by partition label, so the result
 # boots from whichever port the drive is plugged into.
-{ device ? "/dev/disk/by-id/set-by-ads-install", imageSize ? "32G", espSize ? "1G", ... }:
+{
+  device ? "/dev/disk/by-id/set-by-ads-install",
+  imageSize ? "32G",
+  espSize ? "1G",
+  ...
+}:
 {
   disko.devices.disk.main = {
     type = "disk";
@@ -32,12 +38,29 @@
             type = "btrfs";
             extraArgs = [ "-f" ];
             subvolumes =
-              let opts = [ "compress=zstd" "noatime" ];
-              in {
-                "/@root" = { mountpoint = "/"; mountOptions = opts; };
-                "/@nix" = { mountpoint = "/nix"; mountOptions = opts; };
-                "/@home" = { mountpoint = "/home"; mountOptions = opts; };
-                "/@ads" = { mountpoint = "/var/lib/ads"; mountOptions = opts; };
+              let
+                opts = [
+                  "compress=zstd"
+                  "noatime"
+                ];
+              in
+              {
+                "/@root" = {
+                  mountpoint = "/";
+                  mountOptions = opts;
+                };
+                "/@nix" = {
+                  mountpoint = "/nix";
+                  mountOptions = opts;
+                };
+                "/@home" = {
+                  mountpoint = "/home";
+                  mountOptions = opts;
+                };
+                "/@ads" = {
+                  mountpoint = "/var/lib/ads";
+                  mountOptions = opts;
+                };
               };
           };
         };
