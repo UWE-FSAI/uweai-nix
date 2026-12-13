@@ -36,7 +36,13 @@
           size = "100%";
           content = {
             type = "btrfs";
-            extraArgs = [ "-f" ];
+            # Without block-group-tree, which current mkfs.btrfs turns on by default and kernels
+            # before 6.1 cannot mount read-write: the Jetson's L4T kernel is 5.15.
+            extraArgs = [
+              "-f"
+              "-O"
+              "^block-group-tree"
+            ];
             subvolumes =
               let
                 opts = [

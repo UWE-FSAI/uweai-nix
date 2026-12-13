@@ -48,7 +48,9 @@ in
         networking.firewall.allowedUDPPorts = [ 123 ];
       })
       (lib.mkIf (cfg.role == "client") {
-        services.chrony.servers = lib.mkDefault [ cfg.server ];
+        # The InCarPC first; the usual pool too, for when the Jetson is on a network with internet
+        # (it has no battery-backed clock, so it otherwise starts in 1970 off the car).
+        services.chrony.servers = lib.mkDefault ([ cfg.server ] ++ config.networking.timeServers);
         services.chrony.extraConfig = ''
           makestep 1 -1
         '';
